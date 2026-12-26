@@ -68,17 +68,25 @@ BirrSync/
 │   ├── android/                  # AndroidManifest with foreground service & SMS
 │   └── pubspec.yaml
 │
-├── server/                       # Ultra-Fast Go Backend
+├── server-go/                    # Go server (chi + database/sql)
 │   ├── internal/
+│   │   ├── auth/                 # Projects, API keys (hashed, scoped), webhooks
+│   │   ├── cli/                  # Admin commands: project, gateway, key, webhook
 │   │   ├── config/               # Environment configuration
 │   │   ├── database/             # PostgreSQL connection pool & migrations
 │   │   ├── handlers/             # Ingest, Verify, Heartbeat, Health APIs
-│   │   ├── middleware/           # HMAC-SHA256 signature verification
+│   │   ├── middleware/           # Phone signatures, API keys, rate limit, CORS
 │   │   ├── models/               # Data structures
-│   │   └── services/             # Telegram notifier & Webhook dispatcher
-│   ├── main.go                   # Chi Router & graceful shutdown
+│   │   └── services/             # Telegram notifier & webhook dispatcher
+│   ├── main.go
 │   ├── Dockerfile                # ~15MB multi-stage Alpine build
-│   └── docker-compose.yml        # Go Server + PostgreSQL
+│   └── docker-compose.yml        # Go server + PostgreSQL
+│
+├── server-nest/                  # The same server in NestJS + TypeORM (same API, same database)
+│   ├── src/                      # auth, gateways, payments, webhooks, cli, database (entities + migrations)
+│   ├── test/                     # End-to-end tests against a real PostgreSQL
+│   ├── Dockerfile                # Multi-stage, non-root
+│   └── docker-compose.yml        # Nest server + PostgreSQL
 │
 └── docs/
     ├── SETUP_GUIDE.md            # Comprehensive step-by-step setup
@@ -91,8 +99,11 @@ BirrSync/
 
 ### 1. Start the server
 
+Pick one: `server-go` or `server-nest`. Both expose the same API and the same CLI commands, and they share
+the same database schema, so you can switch from one to the other without migrating data.
+
 ```bash
-cd server
+cd server-go          # or: cd server-nest
 docker compose up -d --build
 curl http://localhost:8080/healthz
 ```
@@ -105,7 +116,8 @@ A **project** is one app that takes payments. Its **phones** receive the money; 
 backend confirm payments. A key can only see and claim payments that reached its own project's phones.
 
 ```bash
-alias birrsync='docker compose exec gateway-server ./birrsync-server'
+alias birrsync='docker compose exec gateway-server ./birrsync-server'      # server-go
+# alias birrsync='docker compose exec gateway-server node dist/cli.js'    # server-nest
 
 birrsync project create shop --name "My Shop"
 birrsync gateway create --project shop --id shop-phone      # prints the Gateway ID + secret for the phone app

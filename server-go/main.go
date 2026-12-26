@@ -69,7 +69,7 @@ func main() {
 	r.Get("/healthz", adminHandler.Health)
 	r.Get("/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprintf(w, `{"service":"BirrSync Gateway Engine","version":"2.0.0","status":"running","docs":"https://github.com/Samtes64/BirrSync"}`)
+		fmt.Fprintf(w, `{"service":"BirrSync Gateway Engine","version":"2.1.0","status":"running","docs":"https://github.com/Samtes64/BirrSync"}`)
 	})
 
 	// Merchant APIs. Each needs a project API key with the right scope (create one with

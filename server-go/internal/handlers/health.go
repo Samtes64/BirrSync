@@ -30,7 +30,7 @@ func (h *AdminHandler) Health(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]interface{}{
 		"status":    "healthy",
 		"service":   "birrsync-gateway",
-		"version":   "2.0.0",
+		"version":   "2.1.0",
 		"database":  dbStatus,
 		"timestamp": time.Now().UTC().Format(time.RFC3339),
 	})

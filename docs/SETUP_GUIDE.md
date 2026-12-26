@@ -44,13 +44,17 @@ This guide details how to set up, configure, and operate the complete BirrSync p
 
 ---
 
-## 2. Server Deployment (Go + PostgreSQL)
+## 2. Server Deployment (Go or NestJS + PostgreSQL)
+
+There are two interchangeable servers: `server-go` (a single small binary) and `server-nest` (NestJS + TypeORM,
+for teams that prefer TypeScript). They have the same API, CLI and database schema. The steps below use
+`server-go`; the `server-nest` equivalents are noted, and [server-nest/README.md](../server-nest/README.md) covers it in full.
 
 ### Option A: Quickstart with Docker Compose (Recommended)
 
 1. Clone or copy the `BirrSync` repository to your Linux server (Ubuntu/Debian, VPS, AWS EC2, or DigitalOcean droplet):
    ```bash
-   cd server
+   cd server-go        # or: cd server-nest
    ```
 
 2. Configure environment variables in `.env` (or pass directly in `docker-compose.yml`):
@@ -73,7 +77,8 @@ This guide details how to set up, configure, and operate the complete BirrSync p
 
    Then create your project, its phone and a key for your backend:
    ```bash
-   alias birrsync='docker compose exec gateway-server ./birrsync-server'
+   alias birrsync='docker compose exec gateway-server ./birrsync-server'      # server-go
+   # alias birrsync='docker compose exec gateway-server node dist/cli.js'    # server-nest
    birrsync project create shop --name "My Shop"
    birrsync gateway create --project shop --id shop-phone   # enter the printed ID + secret in the phone app
    birrsync key create --project shop --name "shop backend (production)"
@@ -88,7 +93,7 @@ This guide details how to set up, configure, and operate the complete BirrSync p
    {
      "status": "healthy",
      "service": "birrsync-gateway",
-     "version": "2.0.0",
+     "version": "2.1.0",
      "database": "connected",
      "timestamp": "2026-10-22T09:45:00Z"
    }
@@ -99,7 +104,7 @@ This guide details how to set up, configure, and operate the complete BirrSync p
 1. Install Go 1.22+ and PostgreSQL 14+.
 2. Build the stripped Go binary:
    ```bash
-   cd server
+   cd server-go
    CGO_ENABLED=0 go build -ldflags="-w -s" -o /usr/local/bin/birrsync-server .
    ```
 3. Create a systemd service file `/etc/systemd/system/birrsync.service`:
@@ -131,6 +136,23 @@ This guide details how to set up, configure, and operate the complete BirrSync p
    birrsync-server project create shop --name "My Shop"
    birrsync-server gateway create --project shop --id shop-phone
    birrsync-server key create --project shop --name "shop backend (production)"
+   ```
+
+### Option C: Bare-Metal NestJS
+
+1. Install Node.js 22+ and PostgreSQL 14+.
+2. Build and run:
+   ```bash
+   cd server-nest
+   npm ci && npm run build && npm prune --omit=dev
+   export DATABASE_URL=postgres://birrsync_user:secure_pwd@127.0.0.1:5432/birrsync?sslmode=disable
+   node dist/main.js          # systemd: ExecStart=/usr/bin/node /opt/birrsync/server-nest/dist/main.js
+   ```
+3. Admin commands are the same, through `node dist/cli.js` (or `npm run cli --`):
+   ```bash
+   node dist/cli.js project create shop --name "My Shop"
+   node dist/cli.js gateway create --project shop --id shop-phone
+   node dist/cli.js key create --project shop --name "shop backend (production)"
    ```
 
 ---
