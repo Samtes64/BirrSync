@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../brand.dart';
 import '../../database/queue_db.dart';
 import '../../parser/telebirr_parser.dart';
 import '../../services/sync_service.dart';
@@ -109,7 +110,7 @@ class _TestSmsDialogState extends State<TestSmsDialog> {
           SnackBar(
             content: Text(
                 'Inserted & synced txn ${_parsedResult!.transactionId}!'),
-            backgroundColor: const Color(0xFF0D5C3A),
+            backgroundColor: Brand.indigo,
           ),
         );
       }
@@ -217,7 +218,7 @@ class _TestSmsDialogState extends State<TestSmsDialog> {
           ElevatedButton(
             onPressed: _saveAndSync,
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF0D5C3A),
+              backgroundColor: Brand.indigo,
               foregroundColor: Colors.white,
             ),
             child: const Text('Insert & Sync'),

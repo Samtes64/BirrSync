@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../brand.dart';
 
 class BatteryGuideSheet extends StatelessWidget {
   const BatteryGuideSheet({super.key});
@@ -86,7 +87,7 @@ class BatteryGuideSheet extends StatelessWidget {
             ElevatedButton(
               onPressed: () => Navigator.of(context).pop(),
               style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF0D5C3A),
+                backgroundColor: Brand.indigo,
                 foregroundColor: Colors.white,
                 padding: const EdgeInsets.symmetric(vertical: 12),
               ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../brand.dart';
 
 class StatusCard extends StatelessWidget {
   final bool isServiceRunning;
@@ -33,7 +34,7 @@ class StatusCard extends StatelessWidget {
           borderRadius: BorderRadius.circular(16),
           gradient: LinearGradient(
             colors: isOnline
-                ? [const Color(0xFF0D5C3A), const Color(0xFF1B8A5A)]
+                ? const [Brand.indigo, Brand.indigoLight]
                 : [const Color(0xFF333333), const Color(0xFF4A4A4A)],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
@@ -52,11 +53,11 @@ class StatusCard extends StatelessWidget {
                       width: 12,
                       height: 12,
                       decoration: BoxDecoration(
-                        color: isOnline ? Colors.greenAccent : Colors.orangeAccent,
+                        color: isOnline ? Brand.mint : Colors.orangeAccent,
                         shape: BoxShape.circle,
                         boxShadow: [
                           BoxShadow(
-                            color: (isOnline ? Colors.greenAccent : Colors.orangeAccent)
+                            color: (isOnline ? Brand.mint : Colors.orangeAccent)
                                 .withValues(alpha: 0.6),
                             blurRadius: 8,
                             spreadRadius: 2,
@@ -117,7 +118,7 @@ class StatusCard extends StatelessWidget {
                     onPressed: isSyncing ? null : onSyncNow,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.white,
-                      foregroundColor: const Color(0xFF0D5C3A),
+                      foregroundColor: Brand.indigo,
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
@@ -129,7 +130,7 @@ class StatusCard extends StatelessWidget {
                             height: 16,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: Color(0xFF0D5C3A),
+                              color: Brand.indigo,
                             ),
                           )
                         : const Icon(Icons.sync, size: 18),

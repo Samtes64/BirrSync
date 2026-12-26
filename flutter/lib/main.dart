@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'database/queue_db.dart';
 import 'services/background_service.dart';
+import 'ui/brand.dart';
 import 'ui/screens/home_screen.dart';
 
 void main() async {
@@ -27,21 +28,20 @@ class BirrSyncAgentApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const primaryGreen = Color(0xFF0D5C3A);
-
     return MaterialApp(
       title: 'BirrSync Gateway',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(
-          seedColor: primaryGreen,
-          primary: primaryGreen,
+          seedColor: Brand.indigo,
+          primary: Brand.indigo,
+          secondary: Brand.mint,
           brightness: Brightness.light,
         ),
-        scaffoldBackgroundColor: const Color(0xFFF7F9F8),
+        scaffoldBackgroundColor: Brand.surface,
         appBarTheme: const AppBarTheme(
-          backgroundColor: primaryGreen,
+          backgroundColor: Brand.indigo,
           foregroundColor: Colors.white,
           elevation: 0,
           centerTitle: false,

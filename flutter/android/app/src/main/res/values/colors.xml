@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Brand: indigo #3A2FB5, mint #35D6A4, ink #15122E -->
+    <color name="ic_launcher_background">#3A2FB5</color>
+    <color name="brand_indigo">#3A2FB5</color>
+    <color name="brand_mint">#35D6A4</color>
+    <color name="brand_ink">#15122E</color>
+</resources>

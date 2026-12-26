@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../brand.dart';
 import 'package:flutter_background_service/flutter_background_service.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:telephony/telephony.dart';
@@ -121,7 +122,7 @@ class _HomeScreenState extends State<HomeScreen> {
         SnackBar(
           content: Text(result.message),
           backgroundColor:
-              result.success ? const Color(0xFF0D5C3A) : Colors.red.shade800,
+              result.success ? Brand.indigo : Colors.red.shade800,
         ),
       );
     }
@@ -146,7 +147,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 ? 'Discovered & enqueued $count missed receipts!'
                 : 'Inbox scan complete. All receipts are up to date.',
           ),
-          backgroundColor: const Color(0xFF0D5C3A),
+          backgroundColor: Brand.indigo,
         ),
       );
     }
@@ -183,7 +184,7 @@ class _HomeScreenState extends State<HomeScreen> {
       appBar: AppBar(
         title: Row(
           children: [
-            const Icon(Icons.hub_outlined, color: Colors.white, size: 22),
+            Image.asset(Brand.markWhite, height: 24, semanticLabel: 'BirrSync'),
             const SizedBox(width: 8),
             const Text(
               'BirrSync Gateway',

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../brand.dart';
 import '../../services/sync_service.dart';
 
 class SettingsSheet extends StatefulWidget {
@@ -83,7 +84,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Gateway configuration saved!'),
-          backgroundColor: Color(0xFF0D5C3A),
+          backgroundColor: Brand.indigo,
         ),
       );
     }
@@ -250,7 +251,7 @@ class _SettingsSheetState extends State<SettingsSheet> {
                     child: ElevatedButton(
                       onPressed: _saveConfig,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF0D5C3A),
+                        backgroundColor: Brand.indigo,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                       ),

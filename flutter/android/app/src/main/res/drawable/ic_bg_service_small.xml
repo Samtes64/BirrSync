@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from brand/android-notification.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="96" android:viewportHeight="96">
+    <group android:translateX="15.1" android:translateY="10.6" android:scaleX="0.24" android:scaleY="0.24">
+        <group android:translateX="16" android:translateY="0">
+            <path android:pathData="M-16 4H164A94 94 0 0 1 237.97 156H28V51ZM100 76V120H164A22 22 0 0 0 164 76Z" android:fillColor="#FFFFFFFF" android:fillType="evenOdd" />
+            <path android:pathData="M-16 308H164A94 94 0 0 0 237.97 156H28V261ZM100 236V192H164A22 22 0 0 1 164 236Z" android:fillColor="#FFFFFFFF" android:fillType="evenOdd" />
+            <path android:pathData="M28,155h209.5v2h-209.5z" android:fillColor="#FFFFFFFF" />
+        </group>
+    </group>
+</vector>

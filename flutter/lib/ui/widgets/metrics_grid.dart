@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../brand.dart';
 import 'package:intl/intl.dart';
 
 class MetricsGrid extends StatelessWidget {
@@ -26,7 +27,7 @@ class MetricsGrid extends StatelessWidget {
             label: 'Synced Volume',
             value: 'ETB ${currencyFormat.format(totalVolume)}',
             icon: Icons.account_balance_wallet_outlined,
-            color: const Color(0xFF1B8A5A),
+            color: Brand.indigoLight,
           ),
         ),
         const SizedBox(width: 10),

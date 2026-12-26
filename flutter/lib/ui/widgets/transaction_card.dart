@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../brand.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import '../../database/queue_db.dart';
@@ -92,7 +93,7 @@ class TransactionCard extends StatelessWidget {
                   'ETB ${currencyFormat.format(item.amount)}',
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
-                    color: const Color(0xFF0D5C3A),
+                    color: Brand.indigo,
                   ),
                 ),
               ],

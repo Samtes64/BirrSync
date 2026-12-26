@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from brand/android-adaptive-foreground.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="432" android:viewportHeight="432">
+    <group android:translateX="125.6" android:translateY="113.0" android:scaleX="0.66" android:scaleY="0.66">
+        <group android:translateX="16" android:translateY="0">
+            <path android:pathData="M-16 4H164A94 94 0 0 1 237.97 156H28V51ZM100 76V120H164A22 22 0 0 0 164 76Z" android:fillColor="#FFFFFFFF" android:fillType="evenOdd" />
+            <path android:pathData="M-16 308H164A94 94 0 0 0 237.97 156H28V261ZM100 236V192H164A22 22 0 0 1 164 236Z" android:fillColor="#FFFFFFFF" android:fillType="evenOdd" />
+        </group>
+    </group>
+</vector>
