@@ -27,6 +27,10 @@ export const envSchema = z.object({
     .transform((v) => v !== 'false' && v !== '0'),
   /** Postgres TLS: "true" verifies the server certificate (use with managed databases). */
   DATABASE_SSL: bool,
+  /** CA certificate for the database's TLS (PEM text). Supabase's is built in. */
+  DATABASE_SSL_CA: z.string().optional().default(''),
+  /** Connections per server instance: keep it small on serverless (each instance has its own pool). */
+  DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(20),
   TELEGRAM_BOT_TOKEN: z.string().optional().default(''),
   TELEGRAM_CHAT_ID: z.string().optional().default(''),
   /** How far a phone's clock may be off, in seconds, before its signed requests are refused. */

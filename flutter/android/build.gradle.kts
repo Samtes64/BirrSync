@@ -40,11 +40,11 @@ subprojects {
                 try {
                     for (m in android.javaClass.methods) {
                         if (m.name == "compileSdkVersion" && m.parameterCount == 1 && m.parameterTypes[0] == java.lang.Integer.TYPE) {
-                            m.invoke(android, 35)
+                            m.invoke(android, 36)
                         } else if (m.name == "setCompileSdkVersion" && m.parameterCount == 1) {
-                            m.invoke(android, 35)
+                            m.invoke(android, 36)
                         } else if (m.name == "setCompileSdk" && m.parameterCount == 1) {
-                            m.invoke(android, 35)
+                            m.invoke(android, 36)
                         }
                     }
                 } catch (_: Exception) {}
@@ -63,10 +63,6 @@ subprojects {
                     setJvmTarget.invoke(kotlinOptions, "11")
                 } catch (_: Exception) {}
             }
-        }
-
-        tasks.matching { it.name.contains("AarMetadata") }.configureEach {
-            enabled = false
         }
 
         tasks.withType<JavaCompile>().configureEach {

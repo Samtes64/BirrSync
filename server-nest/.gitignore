@@ -3,3 +3,8 @@ dist/
 *.tsbuildinfo
 .env
 coverage/
+
+# Vercel build output
+bundle/
+.vercel
+.env*

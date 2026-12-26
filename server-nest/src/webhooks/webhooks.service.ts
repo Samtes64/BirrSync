@@ -4,6 +4,7 @@ import { Repository } from 'typeorm';
 import { newSecret } from '../auth/api-key.util.js';
 import { Transaction, Webhook } from '../database/entities/index.js';
 import { ProjectsService } from '../projects/projects.service.js';
+import { inBackground } from '../common/background.js';
 import { signWebhook } from './signature.js';
 import { TelegramService } from './telegram.service.js';
 
@@ -29,6 +30,7 @@ export class WebhooksService implements OnApplicationShutdown {
     const job = this.deliverAll(event, t).catch((e: unknown) => this.logger.warn(`dispatch ${event}: ${String(e)}`));
     this.inFlight.add(job);
     void job.finally(() => this.inFlight.delete(job));
+    inBackground(job);
   }
 
   async onApplicationShutdown(): Promise<void> {
