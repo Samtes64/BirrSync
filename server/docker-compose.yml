@@ -31,11 +31,9 @@ services:
     environment:
       PORT: "8080"
       DATABASE_URL: "postgres://postgres:password@postgres:5432/birrsync?sslmode=disable"
-      DEFAULT_GATEWAY_ID: "gateway_agent_01"
-      # Required: generate with `openssl rand -hex 32`, and enter the same value in the phone app.
-      DEFAULT_GATEWAY_SECRET: "${DEFAULT_GATEWAY_SECRET:?set DEFAULT_GATEWAY_SECRET}"
-      # Required for /v1/payments/verify: comma-separated keys your backend sends as "Authorization: Bearer <key>".
-      API_KEYS: "${API_KEYS:-}"
+      # Phones and API keys are created with the CLI, e.g.
+      #   docker compose exec gateway-server ./birrsync-server key create --project shop --name "backend"
+      VERIFY_RATE_PER_MIN: "${VERIFY_RATE_PER_MIN:-120}"
       CORS_ORIGINS: "${CORS_ORIGINS:-}"
       ALLOW_PHONE_MATCH: "${ALLOW_PHONE_MATCH:-false}"
       ALLOWED_TIME_SKEW_SECS: "120"

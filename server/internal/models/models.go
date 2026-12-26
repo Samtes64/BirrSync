@@ -47,8 +47,15 @@ type VerifyRequest struct {
 	SenderPhone    string  `json:"sender_phone,omitempty"`
 	ExpectedAmount float64 `json:"expected_amount"`
 	MaxAgeMinutes  int     `json:"max_age_minutes,omitempty"`
-	AppID          string  `json:"app_id,omitempty"`
-	UserID         string  `json:"user_id,omitempty"`
+	// Provider limits the match to "TELEBIRR" or "CBE" (optional).
+	Provider string `json:"provider,omitempty"`
+	// ReceivedAfter ignores payments that reached the phone before this time, e.g. before the order existed (optional).
+	ReceivedAfter *time.Time `json:"received_after,omitempty"`
+	// Reference is your own order/payment id. Repeating a verify with the same reference returns the same
+	// claim again, so a retry after a timeout or a failed save is always safe. Recommended.
+	Reference string `json:"reference,omitempty"`
+	AppID     string `json:"app_id,omitempty"`  // ignored: the project comes from the API key
+	UserID    string `json:"user_id,omitempty"` // older name for reference
 }
 
 // VerifyResponse returned when payment is matched & claimed
@@ -61,11 +68,15 @@ type VerifyResponse struct {
 	MaskedPhone   string    `json:"masked_phone,omitempty"`
 	PaidAt        time.Time `json:"paid_at"`
 	ClaimedAt     time.Time `json:"claimed_at"`
+	Reference     string    `json:"reference,omitempty"`
+	// Replayed is true when this reference had already claimed the payment (a safe retry).
+	Replayed bool `json:"replayed,omitempty"`
 }
 
 // Transaction represents the database row for an intercepted SMS
 type Transaction struct {
 	ID              int        `json:"id"`
+	ProjectID       string     `json:"project_id"`
 	GatewayID       string     `json:"gateway_id"`
 	TransactionID   string     `json:"transaction_id"`
 	Provider        string     `json:"provider"`
@@ -84,6 +95,7 @@ type Transaction struct {
 // Webhook payload dispatched to third-party endpoints
 type WebhookPayload struct {
 	Event         string    `json:"event"` // "payment.received", "payment.verified"
+	Project       string    `json:"project"`
 	TransactionID string    `json:"transaction_id"`
 	Provider      string    `json:"provider"`
 	Amount        float64   `json:"amount"`

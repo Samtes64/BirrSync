@@ -86,11 +86,60 @@ func Migrate(db *sql.DB, cfg config.Config) error {
 		return fmt.Errorf("schema execution failed: %w", err)
 	}
 
+	// Projects: every phone, payment, webhook and API key belongs to one. A key can only see and claim
+	// its own project's payments. Data from before projects existed moves into "default".
+	projects := `
+	CREATE TABLE IF NOT EXISTS projects (
+		id VARCHAR(64) PRIMARY KEY,
+		name VARCHAR(128) NOT NULL,
+		created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP
+	);
+	INSERT INTO projects (id, name) VALUES ('default', 'Default project') ON CONFLICT (id) DO NOTHING;
+
+	ALTER TABLE gateways ADD COLUMN IF NOT EXISTS project_id VARCHAR(64) REFERENCES projects(id) ON DELETE CASCADE;
+	UPDATE gateways SET project_id = 'default' WHERE project_id IS NULL;
+	ALTER TABLE gateways ALTER COLUMN project_id SET NOT NULL;
+
+	ALTER TABLE transactions ADD COLUMN IF NOT EXISTS project_id VARCHAR(64) REFERENCES projects(id) ON DELETE CASCADE;
+	UPDATE transactions t SET project_id = COALESCE((SELECT g.project_id FROM gateways g WHERE g.id = t.gateway_id), 'default') WHERE t.project_id IS NULL;
+	ALTER TABLE transactions ALTER COLUMN project_id SET NOT NULL;
+	ALTER TABLE transactions ADD COLUMN IF NOT EXISTS claimed_by_key_id VARCHAR(32);
+	CREATE INDEX IF NOT EXISTS idx_transactions_project ON transactions(project_id, status, created_at);
+
+	ALTER TABLE webhooks ADD COLUMN IF NOT EXISTS project_id VARCHAR(64) REFERENCES projects(id) ON DELETE CASCADE;
+	UPDATE webhooks SET project_id = 'default' WHERE project_id IS NULL;
+	ALTER TABLE webhooks ALTER COLUMN project_id SET NOT NULL;
+
+	CREATE TABLE IF NOT EXISTS api_keys (
+		id VARCHAR(32) PRIMARY KEY,
+		project_id VARCHAR(64) NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+		name VARCHAR(128) NOT NULL,
+		key_hash CHAR(64) NOT NULL,
+		scopes TEXT[] NOT NULL,
+		created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
+		last_used_at TIMESTAMP WITH TIME ZONE,
+		expires_at TIMESTAMP WITH TIME ZONE,
+		revoked_at TIMESTAMP WITH TIME ZONE
+	);
+	CREATE INDEX IF NOT EXISTS idx_api_keys_project ON api_keys(project_id);
+	`
+	if _, err := db.Exec(projects); err != nil {
+		return fmt.Errorf("projects migration failed: %w", err)
+	}
+
+	// Older versions shipped one public example secret. A phone still using it could be impersonated
+	// by anyone, so it is switched off until it gets a new secret (gateway create).
+	if res, err := db.Exec(`UPDATE gateways SET secret_key = 'disabled-' || md5(random()::text), is_online = false WHERE secret_key = 'birrsync_secret_live_key_2026'`); err == nil {
+		if n, _ := res.RowsAffected(); n > 0 {
+			log.Printf("[SECURITY] Disabled %d gateway(s) that used the public example secret. Register the phone again: birrsync-server gateway create --project <id>", n)
+		}
+	}
+
 	// Seed default gateway if provided and table is empty
 	if cfg.DefaultGatewayID != "" && cfg.DefaultGatewaySecret != "" {
 		seedQuery := `
-		INSERT INTO gateways (id, name, secret_key, is_online)
-		VALUES ($1, $2, $3, true)
+		INSERT INTO gateways (id, name, secret_key, is_online, project_id)
+		VALUES ($1, $2, $3, true, 'default')
 		ON CONFLICT (id) DO NOTHING;
 		`
 		if _, err := db.Exec(seedQuery, cfg.DefaultGatewayID, "Default Merchant Phone", cfg.DefaultGatewaySecret); err != nil {

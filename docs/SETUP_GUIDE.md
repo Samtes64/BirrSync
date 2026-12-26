@@ -57,9 +57,8 @@ This guide details how to set up, configure, and operate the complete BirrSync p
    ```bash
    PORT=8080
    DATABASE_URL=postgres://postgres:password@postgres:5432/birrsync?sslmode=disable
-   DEFAULT_GATEWAY_ID=gateway_agent_01
-   DEFAULT_GATEWAY_SECRET=YOUR_SUPER_SECURE_HMAC_SECRET_KEY   # openssl rand -hex 32
-   API_KEYS=YOUR_BACKEND_API_KEY                             # openssl rand -hex 32; comma-separate several
+   # Phones and API keys are created with the CLI after the server starts (see "Projects, phones and keys").
+   VERIFY_RATE_PER_MIN=120                                   # requests per API key per minute
    CORS_ORIGINS=                                             # leave empty unless a browser dashboard calls the API
    ALLOW_PHONE_MATCH=false                                   # last-4-digit matching is unsafe; keep it off
    ALLOWED_TIME_SKEW_SECS=120
@@ -70,6 +69,14 @@ This guide details how to set up, configure, and operate the complete BirrSync p
 3. Launch the stack:
    ```bash
    docker compose up -d --build
+   ```
+
+   Then create your project, its phone and a key for your backend:
+   ```bash
+   alias birrsync='docker compose exec gateway-server ./birrsync-server'
+   birrsync project create shop --name "My Shop"
+   birrsync gateway create --project shop --id shop-phone   # enter the printed ID + secret in the phone app
+   birrsync key create --project shop --name "shop backend (production)"
    ```
 
 4. Verify health:
@@ -108,8 +115,6 @@ This guide details how to set up, configure, and operate the complete BirrSync p
    RestartSec=5s
    Environment="PORT=8080"
    Environment="DATABASE_URL=postgres://birrsync_user:secure_pwd@127.0.0.1:5432/birrsync?sslmode=disable"
-   Environment="DEFAULT_GATEWAY_ID=gateway_agent_01"
-   Environment="DEFAULT_GATEWAY_SECRET=YOUR_SUPER_SECURE_HMAC_SECRET_KEY"
    ExecStart=/usr/local/bin/birrsync-server
 
    [Install]
@@ -119,6 +124,13 @@ This guide details how to set up, configure, and operate the complete BirrSync p
    ```bash
    sudo systemctl daemon-reload
    sudo systemctl enable --now birrsync
+   ```
+5. Create a project, its phone and a key (same commands as Docker, run with the same DATABASE_URL):
+   ```bash
+   export DATABASE_URL=postgres://birrsync_user:secure_pwd@127.0.0.1:5432/birrsync?sslmode=disable
+   birrsync-server project create shop --name "My Shop"
+   birrsync-server gateway create --project shop --id shop-phone
+   birrsync-server key create --project shop --name "shop backend (production)"
    ```
 
 ---

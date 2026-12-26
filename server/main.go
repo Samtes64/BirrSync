@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -12,6 +13,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	chimw "github.com/go-chi/chi/v5/middleware"
+	"github.com/birrsync/birrsync-server/internal/auth"
+	"github.com/birrsync/birrsync-server/internal/cli"
 	"github.com/birrsync/birrsync-server/internal/config"
 	"github.com/birrsync/birrsync-server/internal/database"
 	"github.com/birrsync/birrsync-server/internal/handlers"
@@ -20,8 +23,13 @@ import (
 )
 
 func main() {
+	if len(os.Args) > 1 {
+		log.SetOutput(io.Discard) // admin command: keep its output clean
+	}
 	cfg := config.LoadConfig()
-	log.Printf("[INIT] Starting BirrSync Gateway Server v2.0.0 on port %s", cfg.Port)
+	if len(os.Args) == 1 {
+		log.Printf("[INIT] Starting BirrSync Gateway Server v2.1.0 on port %s", cfg.Port)
+	}
 
 	db, err := database.InitDB(cfg)
 	if err != nil {
@@ -29,6 +37,11 @@ func main() {
 	}
 	if db != nil {
 		defer db.Close()
+	}
+
+	// Admin commands (project / gateway / key ...) run and exit instead of starting the server.
+	if len(os.Args) > 1 {
+		os.Exit(cli.Run(context.Background(), db, os.Args[1:], os.Stdout, os.Stderr))
 	}
 
 	tgService := services.NewTelegramService(cfg)
@@ -49,9 +62,8 @@ func main() {
 
 	// Browsers may call only from the origins in CORS_ORIGINS (none by default).
 	r.Use(middleware.CORS(cfg.CORSOrigins))
-	if len(cfg.APIKeys) == 0 {
-		log.Printf("[CONFIG WARNING] API_KEYS is empty: /v1/payments, /v1/transactions and /v1/gateways are closed until it is set.")
-	}
+	keys := auth.NewStore(db)
+	limiter := middleware.NewLimiter(cfg.VerifyPerMinute)
 
 	// Root / Healthcheck endpoints
 	r.Get("/healthz", adminHandler.Health)
@@ -60,14 +72,13 @@ func main() {
 		fmt.Fprintf(w, `{"service":"BirrSync Gateway Engine","version":"2.0.0","status":"running","docs":"https://github.com/Samtes64/BirrSync"}`)
 	})
 
-	// Merchant APIs: need an API key. Call them from your own backend, never from a browser or app,
-	// so the key stays secret.
-	r.Group(func(m chi.Router) {
-		m.Use(middleware.APIKeyAuth(cfg.APIKeys))
-		m.Get("/v1/transactions", adminHandler.ListTransactions)
-		m.Get("/v1/gateways", adminHandler.ListGateways)
-		m.Post("/v1/payments/verify", payHandler.Verify)
-	})
+	// Merchant APIs. Each needs a project API key with the right scope (create one with
+	// "birrsync-server key create"); a key only ever sees and claims its own project's payments.
+	// Call them from your backend: the key must never ship in an app or web page.
+	r.With(middleware.RequireKey(keys, "", limiter)).Get("/v1/me", adminHandler.Me)
+	r.With(middleware.RequireKey(keys, auth.ScopeVerify, limiter)).Post("/v1/payments/verify", payHandler.Verify)
+	r.With(middleware.RequireKey(keys, auth.ScopeReadTransactions, limiter)).Get("/v1/transactions", adminHandler.ListTransactions)
+	r.With(middleware.RequireKey(keys, auth.ScopeReadGateways, limiter)).Get("/v1/gateways", adminHandler.ListGateways)
 
 	// Gateway Ingestion Endpoints (HMAC-SHA256 Authenticated)
 	r.Route("/v1/gateway", func(g chi.Router) {

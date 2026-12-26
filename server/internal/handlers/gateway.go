@@ -60,20 +60,23 @@ func (h *GatewayHandler) Ingest(w http.ResponseWriter, r *http.Request) {
 		req.Provider = "TELEBIRR"
 	}
 
+	// The payment belongs to the project that owns this phone.
 	query := `
-		INSERT INTO transactions 
-		(gateway_id, transaction_id, provider, amount, masked_phone, phone_suffix, sender_name, raw_text)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+		INSERT INTO transactions
+		(gateway_id, transaction_id, provider, amount, masked_phone, phone_suffix, sender_name, raw_text, project_id)
+		SELECT $1::varchar, $2::varchar, $3::varchar, $4::numeric, $5::varchar, $6::varchar, $7::varchar, $8::text, g.project_id
+		FROM gateways g WHERE g.id = $1::varchar
 		ON CONFLICT (transaction_id) DO NOTHING
-		RETURNING id, created_at;
+		RETURNING id, created_at, project_id;
 	`
 
 	var id int
 	var createdAt time.Time
+	var projectID string
 	err := h.db.QueryRowContext(r.Context(), query,
 		gatewayID, req.TransactionID, req.Provider, req.Amount,
 		req.MaskedPhone, req.PhoneSuffix, req.SenderName, req.Raw,
-	).Scan(&id, &createdAt)
+	).Scan(&id, &createdAt, &projectID)
 
 	status := "recorded"
 	if err == sql.ErrNoRows {
@@ -82,13 +85,14 @@ func (h *GatewayHandler) Ingest(w http.ResponseWriter, r *http.Request) {
 	} else if err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
-		json.NewEncoder(w).Encode(map[string]string{"error": "Database error persisting transaction: " + err.Error()})
+		json.NewEncoder(w).Encode(map[string]string{"error": "Database error persisting transaction"})
 		return
 	}
 
 	if status == "recorded" {
 		txn := &models.Transaction{
 			ID:            id,
+			ProjectID:     projectID,
 			GatewayID:     gatewayID,
 			TransactionID: req.TransactionID,
 			Provider:      req.Provider,

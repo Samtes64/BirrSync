@@ -19,8 +19,8 @@ type Config struct {
 	AllowedTimeSkewSecs int64
 	DefaultGatewayID    string
 	DefaultGatewaySecret string
-	// APIKeys lets merchant backends call /v1/payments and the inspection APIs. Empty means those APIs are closed.
-	APIKeys []string
+	// VerifyPerMinute caps requests per API key per minute (VERIFY_RATE_PER_MIN, default 120; 0 = no limit).
+	VerifyPerMinute int
 	// CORSOrigins are browser origins allowed to call the server. Empty means no browser access.
 	CORSOrigins []string
 	// AllowPhoneMatch enables verifying by the last 4 phone digits. Off by default: 4 digits are easy to share
@@ -41,6 +41,14 @@ func LoadConfig() Config {
 		secret = ""
 	}
 
+	if os.Getenv("API_KEYS") != "" {
+		log.Printf("[CONFIG] API_KEYS is no longer used. Create a key per project: birrsync-server key create --project <id> --name <where it is used>")
+	}
+	verifyRate, err := strconv.Atoi(getEnv("VERIFY_RATE_PER_MIN", "120"))
+	if err != nil || verifyRate < 0 {
+		verifyRate = 120
+	}
+
 	return Config{
 		Port:                getEnv("PORT", "8080"),
 		DatabaseURL:         getEnv("DATABASE_URL", "postgres://postgres:password@localhost:5432/birrsync?sslmode=disable"),
@@ -49,7 +57,7 @@ func LoadConfig() Config {
 		AllowedTimeSkewSecs: skewSecs,
 		DefaultGatewayID:    getEnv("DEFAULT_GATEWAY_ID", "gateway_agent_01"),
 		DefaultGatewaySecret: secret,
-		APIKeys:              splitList(os.Getenv("API_KEYS")),
+		VerifyPerMinute:      verifyRate,
 		CORSOrigins:          splitList(os.Getenv("CORS_ORIGINS")),
 		AllowPhoneMatch:      os.Getenv("ALLOW_PHONE_MATCH") == "true",
 	}

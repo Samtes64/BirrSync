@@ -2,9 +2,10 @@
 set -e
 
 SERVER_URL="${1:-http://localhost:8080}"
-GATEWAY_ID="gateway_agent_01"
-GATEWAY_SECRET="${DEFAULT_GATEWAY_SECRET:?export DEFAULT_GATEWAY_SECRET (same value as the server)}"
-API_KEY="${API_KEY:?export API_KEY (one of the server's API_KEYS)}"
+# From: birrsync-server gateway create --project <id> --json   and   key create --project <id> --name test
+GATEWAY_ID="${GATEWAY_ID:?export GATEWAY_ID (from gateway create)}"
+GATEWAY_SECRET="${GATEWAY_SECRET:?export GATEWAY_SECRET (from gateway create)}"
+API_KEY="${BIRRSYNC_API_KEY:?export BIRRSYNC_API_KEY (from key create, same project as the gateway)}"
 
 echo "=== BirrSync Gateway End-to-End Test ==="
 echo "Target server: $SERVER_URL"
