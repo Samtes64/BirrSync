@@ -7,7 +7,18 @@ import '../services/sync_service.dart';
 class CatchUpWorker {
   /// Scans the device SMS inbox for any Telebirr or CBE messages that may have
   /// arrived while the background service was stopped or device was rebooting.
-  static Future<int> scanInboxForMissedReceipts({int lookbackHours = 24}) async {
+  static Future<int> scanInboxForMissedReceipts({int lookbackHours = 24}) =>
+      _scan(Duration(hours: lookbackHours));
+
+  /// Quick look at the last few minutes of the inbox. The service runs this every few seconds so a
+  /// receipt is picked up right away even when the SMS broadcast never reaches the app.
+  static Future<int> scanRecent({Duration window = const Duration(minutes: 10)}) => _scan(window);
+
+  static bool _running = false;
+
+  static Future<int> _scan(Duration window) async {
+    if (_running) return 0;
+    _running = true;
     try {
       final telephony = Telephony.instance;
 
@@ -19,7 +30,10 @@ class CatchUpWorker {
         return 0;
       }
 
+      final cutoffTime = DateTime.now().subtract(window).millisecondsSinceEpoch;
+
       final messages = await telephony.getInboxSms(
+        filter: SmsFilter.where(SmsColumn.DATE).greaterThan('$cutoffTime'),
         columns: [
           SmsColumn.ADDRESS,
           SmsColumn.BODY,
@@ -29,10 +43,6 @@ class CatchUpWorker {
           OrderBy(SmsColumn.DATE, sort: Sort.DESC),
         ],
       );
-
-      final cutoffTime = DateTime.now()
-          .subtract(Duration(hours: lookbackHours))
-          .millisecondsSinceEpoch;
 
       int newInserted = 0;
 
@@ -78,6 +88,8 @@ class CatchUpWorker {
         error: e,
       );
       return 0;
+    } finally {
+      _running = false;
     }
   }
 }

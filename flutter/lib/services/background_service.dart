@@ -85,6 +85,12 @@ void onServiceStart(ServiceInstance service) {
   CatchUpWorker.scanInboxForMissedReceipts();
   SyncService.sendHeartbeat();
 
+  // Every few seconds look at the newest SMS, so a receipt reaches the server within seconds even if
+  // the SMS broadcast is missed (app in the foreground on another engine, OEM battery rules, ...).
+  Timer.periodic(const Duration(seconds: 5), (timer) async {
+    await CatchUpWorker.scanRecent();
+  });
+
   // Periodic 15-minute Catch-Up audit for network drops or skipped SMS
   Timer.periodic(const Duration(minutes: 15), (timer) async {
     dev.log('Running periodic 15-min SMS inbox audit...',
