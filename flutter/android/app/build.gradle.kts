@@ -31,6 +31,10 @@ android {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
+            // R8 strips Kotlin classes that shared_preferences reaches over JNI, which breaks saving
+            // settings. The app is small, so ship it unshrunk.
+            isMinifyEnabled = false
+            isShrinkResources = false
         }
     }
 }
