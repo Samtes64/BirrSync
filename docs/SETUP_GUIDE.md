@@ -58,7 +58,10 @@ This guide details how to set up, configure, and operate the complete BirrSync p
    PORT=8080
    DATABASE_URL=postgres://postgres:password@postgres:5432/birrsync?sslmode=disable
    DEFAULT_GATEWAY_ID=gateway_agent_01
-   DEFAULT_GATEWAY_SECRET=YOUR_SUPER_SECURE_HMAC_SECRET_KEY
+   DEFAULT_GATEWAY_SECRET=YOUR_SUPER_SECURE_HMAC_SECRET_KEY   # openssl rand -hex 32
+   API_KEYS=YOUR_BACKEND_API_KEY                             # openssl rand -hex 32; comma-separate several
+   CORS_ORIGINS=                                             # leave empty unless a browser dashboard calls the API
+   ALLOW_PHONE_MATCH=false                                   # last-4-digit matching is unsafe; keep it off
    ALLOWED_TIME_SKEW_SECS=120
    TELEGRAM_BOT_TOKEN=123456789:ABCdefGHIjklMNOpqrSTUvwxyz
    TELEGRAM_CHAT_ID=-1001234567890
@@ -168,13 +171,14 @@ This guide details how to set up, configure, and operate the complete BirrSync p
 2. Instruct the user:
    - Transfer ETB 490.00 to merchant Telebirr number: `0911XXXXXX`.
    - Deep link button: `<a href="telebirr://">Open Telebirr</a>`.
-   - Ask user to enter their transaction code (e.g., `DJD1R7KTJJ`) OR their paying phone number (`0911223344`).
-3. Your client app calls your backend, or queries BirrSync verify endpoint directly:
+   - Ask user to enter their transaction code (e.g., `DJD1R7KTJJ`).
+3. Your backend (never the app or browser: the API key must stay secret) calls the verify endpoint:
 
 #### Method 1: Verification by Transaction ID (Exact Match)
 ```bash
 curl -X POST https://gateway.yourdomain.com/v1/payments/verify \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $BIRRSYNC_API_KEY" \
   -d '{
     "transaction_id": "DJD1R7KTJJ",
     "expected_amount": 490.00,
@@ -183,10 +187,11 @@ curl -X POST https://gateway.yourdomain.com/v1/payments/verify \
   }'
 ```
 
-#### Method 2: Verification by Phone Number (Last 4 Digits Match)
+#### Method 2: Verification by Phone Number (needs `ALLOW_PHONE_MATCH=true`; not recommended)
 ```bash
 curl -X POST https://gateway.yourdomain.com/v1/payments/verify \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $BIRRSYNC_API_KEY" \
   -d '{
     "sender_phone": "0911224819",
     "expected_amount": 490.00,

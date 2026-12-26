@@ -75,13 +75,39 @@ void main() {
       expect(parsed, null);
     });
 
-    test('Identifies financial sender variations', () {
+    test('Only the real short codes count as payment senders', () {
       expect(isFinancialSender('127', ''), isTrue);
+      expect(isFinancialSender('CBE', ''), isTrue);
       expect(isFinancialSender('CBE_Birr', ''), isTrue);
-      expect(isFinancialSender('Unknown', 'telebirr transaction alert'), isTrue);
-      expect(isFinancialSender('Bank', 'ገቢ ተደርጎልዎታል'), isTrue);
-      expect(isFinancialSender('Bank', 'Thanks for Banking with CBE.'), isTrue);
-      expect(isFinancialSender('889', 'https://mbreciept.cbe.com.et/xyz'), isTrue);
+      expect(isFinancialSender('Unknown', 'telebirr transaction alert'), isFalse);
+      expect(isFinancialSender('Bank', 'ገቢ ተደርጎልዎታል'), isFalse);
+      expect(isFinancialSender('Bank', 'Thanks for Banking with CBE.'), isFalse);
+      expect(isFinancialSender('889', 'https://mbreciept.cbe.com.et/xyz'), isFalse);
+      expect(isFinancialSender('+251911223344', 'You have received ETB 69.00'), isFalse);
+    });
+
+    test('A look-alike payment SMS from an ordinary number is ignored', () {
+      const fake =
+          'You have received ETB 69.00 from Abebe Kebede(2519****4819). Your transaction number is FAKE12345.';
+      expect(parseReceipt('+251911223344', fake, 1729580000000), isNull);
+      expect(parseReceipt('0911223344', fake, 1729580000000), isNull);
+      expect(parseReceipt('telebirr', fake, 1729580000000), isNull);
+    });
+
+    test('Money sent out is never recorded as a payment received', () {
+      const sent =
+          'You have transferred ETB 250.00 to Abebe Kebede(2519****4819) on 22/10/2026. Your transaction number is OUT1234567. Your current balance is ETB 1,000.00.';
+      expect(parseReceipt('127', sent, 1729580000000), isNull);
+      const paid = 'You have paid ETB 69.00 for goods. Your transaction number is PAY1234567. Your balance is ETB 900.00.';
+      expect(parseReceipt('127', paid, 1729580000000), isNull);
+      const cbeDebit = 'Dear Customer your account 1**2233 has been debited with ETB 300.00. Ref: FT2410290009.';
+      expect(parseReceipt('CBE', cbeDebit, 1729580000000), isNull);
+    });
+
+    test('Takes the received amount, not the balance', () {
+      const sms =
+          'Your current balance is ETB 5,000.00. You have received ETB 69.00 from Abebe Kebede(2519****4819). Your transaction number is DJD1R7KTJJ.';
+      expect(parseReceipt('127', sms, 1729580000000)!.amount, equals(69.00));
     });
   });
 }

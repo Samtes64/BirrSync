@@ -42,6 +42,7 @@ flowchart TD
 ## Key Features
 
 - **Instant SMS Ingestion:** Intercepts Telebirr (127) and CBE Birr transaction messages in background or locked state.
+- **Spoof-resistant parsing:** Only messages from the real short codes (127, CBE) count, and only money received: a look-alike SMS from an ordinary number, money sent out or a balance line is never recorded as a payment.
 - **Resilient Offline Queue:** SQLite queue inside the Flutter agent holds receipts offline and replays them with backoff once internet connectivity resumes.
 - **HMAC-SHA256 Security:** Cryptographically signed agent-to-server traffic with millisecond timestamps and $\pm 120$s replay attack prevention.
 - **Atomic Single-Claim Guarantee:** `SELECT ... FOR UPDATE` row locks in PostgreSQL guarantee that a payment receipt can never be double-claimed or exploited.
@@ -91,8 +92,13 @@ BirrSync/
 
 ```bash
 cd server
+export DEFAULT_GATEWAY_SECRET=$(openssl rand -hex 32)   # enter the same value in the phone app
+export API_KEYS=$(openssl rand -hex 32)                 # your backend sends this to /v1/payments/verify
 docker compose up -d --build
 ```
+
+There are no built-in secrets. Until `API_KEYS` is set, the merchant APIs (`/v1/payments/verify`,
+`/v1/transactions`, `/v1/gateways`) answer 503. Call them only from your own backend, so the key stays private.
 
 Verify status:
 ```bash
@@ -107,6 +113,7 @@ When a customer pays ETB 490.00 via Telebirr:
 ```bash
 curl -X POST http://localhost:8080/v1/payments/verify \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $BIRRSYNC_API_KEY" \
   -d '{
     "transaction_id": "DJD1R7KTJJ",
     "expected_amount": 490.00,
@@ -115,10 +122,14 @@ curl -X POST http://localhost:8080/v1/payments/verify \
   }'
 ```
 
-#### By Phone Number (Matches last 4 digits)
+#### By Phone Number (off by default)
+
+Matching on the last 4 phone digits can hand one customer's payment to another, so it only works with
+`ALLOW_PHONE_MATCH=true`. Prefer the transaction number.
 ```bash
 curl -X POST http://localhost:8080/v1/payments/verify \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $BIRRSYNC_API_KEY" \
   -d '{
     "sender_phone": "0911224819",
     "expected_amount": 490.00,

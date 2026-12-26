@@ -1,9 +1,14 @@
 package config
 
 import (
+	"log"
 	"os"
 	"strconv"
+	"strings"
 )
+
+// The secret that older versions shipped as a default. It is public, so it is never accepted.
+const leakedDefaultSecret = "birrsync_secret_live_key_2026"
 
 // Config holds runtime configuration loaded from environment variables
 type Config struct {
@@ -14,6 +19,13 @@ type Config struct {
 	AllowedTimeSkewSecs int64
 	DefaultGatewayID    string
 	DefaultGatewaySecret string
+	// APIKeys lets merchant backends call /v1/payments and the inspection APIs. Empty means those APIs are closed.
+	APIKeys []string
+	// CORSOrigins are browser origins allowed to call the server. Empty means no browser access.
+	CORSOrigins []string
+	// AllowPhoneMatch enables verifying by the last 4 phone digits. Off by default: 4 digits are easy to share
+	// by accident, so another customer's payment could be claimed.
+	AllowPhoneMatch bool
 }
 
 // LoadConfig populates Config from environment variables with sensible defaults
@@ -23,6 +35,12 @@ func LoadConfig() Config {
 		skewSecs = 120
 	}
 
+	secret := os.Getenv("DEFAULT_GATEWAY_SECRET")
+	if secret == leakedDefaultSecret {
+		log.Printf("[CONFIG] DEFAULT_GATEWAY_SECRET is the public example value; ignoring it. Generate your own (openssl rand -hex 32).")
+		secret = ""
+	}
+
 	return Config{
 		Port:                getEnv("PORT", "8080"),
 		DatabaseURL:         getEnv("DATABASE_URL", "postgres://postgres:password@localhost:5432/birrsync?sslmode=disable"),
@@ -30,7 +48,10 @@ func LoadConfig() Config {
 		TelegramChatID:      os.Getenv("TELEGRAM_CHAT_ID"),
 		AllowedTimeSkewSecs: skewSecs,
 		DefaultGatewayID:    getEnv("DEFAULT_GATEWAY_ID", "gateway_agent_01"),
-		DefaultGatewaySecret: getEnv("DEFAULT_GATEWAY_SECRET", "birrsync_secret_live_key_2026"),
+		DefaultGatewaySecret: secret,
+		APIKeys:              splitList(os.Getenv("API_KEYS")),
+		CORSOrigins:          splitList(os.Getenv("CORS_ORIGINS")),
+		AllowPhoneMatch:      os.Getenv("ALLOW_PHONE_MATCH") == "true",
 	}
 }
 
@@ -39,4 +60,14 @@ func getEnv(key, fallback string) string {
 		return val
 	}
 	return fallback
+}
+
+func splitList(v string) []string {
+	var out []string
+	for _, part := range strings.Split(v, ",") {
+		if p := strings.TrimSpace(part); p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
 }

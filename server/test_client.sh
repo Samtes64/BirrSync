@@ -3,7 +3,8 @@ set -e
 
 SERVER_URL="${1:-http://localhost:8080}"
 GATEWAY_ID="gateway_agent_01"
-GATEWAY_SECRET="birrsync_secret_live_key_2026"
+GATEWAY_SECRET="${DEFAULT_GATEWAY_SECRET:?export DEFAULT_GATEWAY_SECRET (same value as the server)}"
+API_KEY="${API_KEY:?export API_KEY (one of the server's API_KEYS)}"
 
 echo "=== BirrSync Gateway End-to-End Test ==="
 echo "Target server: $SERVER_URL"
@@ -35,6 +36,7 @@ echo ""
 echo "3. Simulating Client App Verifying Payment..."
 VERIFY_RES=$(curl -s -X POST "$SERVER_URL/v1/payments/verify" \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $API_KEY" \
   -d '{
     "transaction_id": "https://mbreciept.cbe.com.et/v2-hfHCxHC6unkKSXCtrNI1",
     "expected_amount": 2040.00
@@ -46,6 +48,7 @@ echo ""
 echo "4. Testing Double-Claim Prevention (Atomic Lock)..."
 DOUBLE_CLAIM_RES=$(curl -s -o /dev/null -w "%{http_code}" -X POST "$SERVER_URL/v1/payments/verify" \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $API_KEY" \
   -d '{
     "transaction_id": "v2-hfHCxHC6unkKSXCtrNI1",
     "expected_amount": 2040.00

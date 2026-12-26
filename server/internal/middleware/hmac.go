@@ -30,6 +30,9 @@ type DBSecretGetter struct {
 }
 
 func (s *DBSecretGetter) GetGatewaySecret(ctx context.Context, gatewayID string) (string, error) {
+	if s.DB == nil {
+		return "", sql.ErrConnDone
+	}
 	var secretKey string
 	err := s.DB.QueryRowContext(ctx, "SELECT secret_key FROM gateways WHERE id = $1", gatewayID).Scan(&secretKey)
 	if err != nil {

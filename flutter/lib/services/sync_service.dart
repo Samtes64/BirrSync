@@ -23,9 +23,11 @@ class SyncService {
   static const String keyLastSync = 'birrsync_last_sync';
   static const String keyLastHeartbeat = 'birrsync_last_heartbeat';
 
-  static const String defaultUrl = 'http://10.142.227.81:8080';
-  static const String defaultGatewayId = 'gateway_agent_01';
-  static const String defaultGatewaySecret = 'birrsync_secret_live_key_2026';
+  // No built-in server or secret: a secret shipped in public code would let anyone sign fake receipts.
+  // Each phone is set up in Settings with its own server URL, gateway ID and secret.
+  static const String defaultUrl = '';
+  static const String defaultGatewayId = '';
+  static const String defaultGatewaySecret = '';
 
   /// Computes HMAC-SHA256 hex string over payload
   static String computeHmacSignature(String secretKey, String payload) {

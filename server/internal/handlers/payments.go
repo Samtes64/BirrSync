@@ -16,13 +16,16 @@ type PaymentsHandler struct {
 	db       *sql.DB
 	telegram services.TelegramNotifier
 	webhooks services.WebhookDispatcher
+	// allowPhoneMatch enables matching by the last 4 phone digits (ALLOW_PHONE_MATCH=true).
+	allowPhoneMatch bool
 }
 
-func NewPaymentsHandler(db *sql.DB, tg services.TelegramNotifier, wh services.WebhookDispatcher) *PaymentsHandler {
+func NewPaymentsHandler(db *sql.DB, tg services.TelegramNotifier, wh services.WebhookDispatcher, allowPhoneMatch bool) *PaymentsHandler {
 	return &PaymentsHandler{
-		db:       db,
-		telegram: tg,
-		webhooks: wh,
+		db:              db,
+		telegram:        tg,
+		webhooks:        wh,
+		allowPhoneMatch: allowPhoneMatch,
 	}
 }
 
@@ -49,6 +52,13 @@ func (h *PaymentsHandler) Verify(w http.ResponseWriter, r *http.Request) {
 
 	req.TransactionID = models.CleanTransactionID(req.TransactionID)
 	cleanPhone := cleanPhoneNumber(req.SenderPhone)
+
+	if req.TransactionID == "" && cleanPhone != "" && !h.allowPhoneMatch {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		json.NewEncoder(w).Encode(map[string]string{"error": "Verifying by phone is turned off on this server; send transaction_id"})
+		return
+	}
 
 	if req.TransactionID == "" && cleanPhone == "" {
 		w.Header().Set("Content-Type", "application/json")
@@ -118,7 +128,7 @@ func (h *PaymentsHandler) Verify(w http.ResponseWriter, r *http.Request) {
 	} else if err != nil {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusInternalServerError)
-		json.NewEncoder(w).Encode(map[string]string{"error": "Database query error: " + err.Error()})
+		json.NewEncoder(w).Encode(map[string]string{"error": "Database query error"})
 		return
 	}
 

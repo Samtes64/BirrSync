@@ -32,7 +32,12 @@ services:
       PORT: "8080"
       DATABASE_URL: "postgres://postgres:password@postgres:5432/birrsync?sslmode=disable"
       DEFAULT_GATEWAY_ID: "gateway_agent_01"
-      DEFAULT_GATEWAY_SECRET: "birrsync_secret_live_key_2026"
+      # Required: generate with `openssl rand -hex 32`, and enter the same value in the phone app.
+      DEFAULT_GATEWAY_SECRET: "${DEFAULT_GATEWAY_SECRET:?set DEFAULT_GATEWAY_SECRET}"
+      # Required for /v1/payments/verify: comma-separated keys your backend sends as "Authorization: Bearer <key>".
+      API_KEYS: "${API_KEYS:-}"
+      CORS_ORIGINS: "${CORS_ORIGINS:-}"
+      ALLOW_PHONE_MATCH: "${ALLOW_PHONE_MATCH:-false}"
       ALLOWED_TIME_SKEW_SECS: "120"
       TELEGRAM_BOT_TOKEN: "${TELEGRAM_BOT_TOKEN:-}"
       TELEGRAM_CHAT_ID: "${TELEGRAM_CHAT_ID:-}"

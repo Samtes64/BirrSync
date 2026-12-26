@@ -36,31 +36,37 @@ class ParsedReceipt {
   }
 }
 
-/// Identifies if incoming SMS originates from Telebirr or CBE financial systems
-bool isFinancialSender(String sender, String body) {
-  final s = sender.toUpperCase();
-  final b = body.toLowerCase();
+/// Short codes the real payment messages come from. Anything else is ignored, whatever its text says:
+/// anyone can text the merchant phone "you have received ETB 500, transaction number X".
+const Set<String> telebirrSenders = {'127'};
+const Set<String> cbeSenders = {'CBE', 'CBEBIRR'};
 
-  return s.contains('127') ||
-      s.contains('CBE') ||
-      b.contains('telebirr') ||
-      b.contains('ቴሌብር') ||
-      b.contains('ገቢ ተደርጎልዎታል') ||
-      b.contains('commercial bank of ethiopia') ||
-      b.contains('cbe') ||
-      b.contains('mbreciept.cbe.com.et') ||
-      b.contains('banking with cbe');
-}
+String normalizeSender(String sender) => sender.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]'), '');
+
+bool isTelebirrSender(String sender) => telebirrSenders.contains(normalizeSender(sender));
+bool isCbeSender(String sender) => cbeSenders.contains(normalizeSender(sender));
+
+/// True only for messages from Telebirr or CBE themselves. The body is not trusted to decide this.
+bool isFinancialSender(String sender, String body) => isTelebirrSender(sender) || isCbeSender(sender);
 
 /// Parses receipt body into structured data
 ParsedReceipt? parseReceipt(String sender, String text, int smsTimestamp) {
   final cleanText = text.replaceAll('\r\n', ' ').replaceAll('\n', ' ').trim();
 
-  // 1. Telebirr Parser (Sender '127' or containing 'telebirr' / 'ቴሌብር' / 'ገቢ ተደርጎልዎታል')
-  if (sender.contains('127') ||
-      cleanText.toLowerCase().contains('telebirr') ||
-      cleanText.contains('ቴሌብር') ||
-      cleanText.contains('ገቢ ተደርጎልዎታል')) {
+  // 1. Telebirr (sender 127 only)
+  if (isTelebirrSender(sender)) {
+    // Only money coming in: the amount must sit in a "received"/"credited" phrase (English) or a
+    // "<amount> ብር ከ <name> ... ገቢ ተደርጎልዎታል" sentence (Amharic). "You have transferred/paid ..." also
+    // carries a transaction number and must never count as a payment received.
+    final amountEnglish = RegExp(
+      r'(?:received|credited(?:\s+with)?)\s+(?:ETB\s*)?([0-9,]+(?:\.[0-9]{1,2})?)',
+      caseSensitive: false,
+    );
+    final amountAmharic = RegExp(r'([0-9,]+(?:\.[0-9]{1,2})?)\s*(?:ብር|ETB)\s*ከ', caseSensitive: false);
+    final amountMatch = amountEnglish.firstMatch(cleanText) ??
+        (cleanText.contains('ገቢ ተደርጎልዎታል') ? amountAmharic.firstMatch(cleanText) : null);
+    if (amountMatch == null) return null;
+
     // Transaction ID:
     // "Your transaction number is DJD1R7KTJJ"
     // "የግብይት ቁጥርዎ DJD1R7KTJJ"
@@ -71,26 +77,6 @@ ParsedReceipt? parseReceipt(String sender, String text, int smsTimestamp) {
     );
     final txnMatch = txnRegex.firstMatch(cleanText);
 
-    // Amount patterns:
-    final amountRegex1 = RegExp(
-      r'(?:received|credited(?:\s+with)?)\s+(?:ETB\s*)?([0-9,]+(?:\.[0-9]{1,2})?)',
-      caseSensitive: false,
-    );
-
-    final amountRegex2 = RegExp(
-      r'([0-9,]+(?:\.[0-9]{1,2})?)\s*(?:ብር|ETB)',
-      caseSensitive: false,
-    );
-
-    final amountRegex3 = RegExp(
-      r'ETB\s*([0-9,]+(?:\.[0-9]{1,2})?)',
-      caseSensitive: false,
-    );
-
-    final amountMatch = amountRegex1.firstMatch(cleanText) ??
-        amountRegex2.firstMatch(cleanText) ??
-        amountRegex3.firstMatch(cleanText);
-
     // Sender Name & Masked Phone: "from Abebe Kebede(2519****4819)" or "ከ Abebe Kebede(2519****4819)"
     final senderRegex = RegExp(
       r'(?:from|ከ)\s+([A-Za-z\s]+?)\s*\(([0-9\*\+]+)\)',
@@ -98,7 +84,7 @@ ParsedReceipt? parseReceipt(String sender, String text, int smsTimestamp) {
     );
     final senderMatch = senderRegex.firstMatch(cleanText);
 
-    if (txnMatch != null && amountMatch != null) {
+    if (txnMatch != null) {
       final txnId = txnMatch.group(1)!.trim().toUpperCase();
       final amountStr = amountMatch.group(1)!.replaceAll(',', '');
       final amount = double.tryParse(amountStr);
@@ -130,11 +116,9 @@ ParsedReceipt? parseReceipt(String sender, String text, int smsTimestamp) {
     }
   }
 
-  // 2. Commercial Bank of Ethiopia (CBE) Parser
-  if (sender.toUpperCase().contains('CBE') ||
-      cleanText.toLowerCase().contains('commercial bank of ethiopia') ||
-      cleanText.contains('Banking with CBE') ||
-      cleanText.contains('mbreciept.cbe.com.et')) {
+  // 2. Commercial Bank of Ethiopia (sender CBE only); debits are never payments received
+  if (isCbeSender(sender)) {
+    if (RegExp(r'\bdebited\b', caseSensitive: false).hasMatch(cleanText)) return null;
     // CBE Transaction ID / Receipt token:
     // Pattern A (Modern mobile banking receipt URL): https://mbreciept.cbe.com.et/v2-hfHCxHC6unkKSXCtrNI1
     final cbeUrlRegex = RegExp(

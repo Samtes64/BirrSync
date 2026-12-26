@@ -35,7 +35,7 @@ func main() {
 	whService := services.NewWebhookService(db)
 
 	gwHandler := handlers.NewGatewayHandler(db, tgService, whService)
-	payHandler := handlers.NewPaymentsHandler(db, tgService, whService)
+	payHandler := handlers.NewPaymentsHandler(db, tgService, whService, cfg.AllowPhoneMatch)
 	adminHandler := handlers.NewAdminHandler(db)
 
 	r := chi.NewRouter()
@@ -47,19 +47,11 @@ func main() {
 	r.Use(chimw.Recoverer)
 	r.Use(chimw.Timeout(30 * time.Second))
 
-	// CORS support for merchant web portals / dashboards
-	r.Use(func(next http.Handler) http.Handler {
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			w.Header().Set("Access-Control-Allow-Origin", "*")
-			w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Gateway-ID, X-Gateway-Timestamp, X-Gateway-Signature, X-App-ID")
-			if r.Method == http.MethodOptions {
-				w.WriteHeader(http.StatusOK)
-				return
-			}
-			next.ServeHTTP(w, r)
-		})
-	})
+	// Browsers may call only from the origins in CORS_ORIGINS (none by default).
+	r.Use(middleware.CORS(cfg.CORSOrigins))
+	if len(cfg.APIKeys) == 0 {
+		log.Printf("[CONFIG WARNING] API_KEYS is empty: /v1/payments, /v1/transactions and /v1/gateways are closed until it is set.")
+	}
 
 	// Root / Healthcheck endpoints
 	r.Get("/healthz", adminHandler.Health)
@@ -68,20 +60,18 @@ func main() {
 		fmt.Fprintf(w, `{"service":"BirrSync Gateway Engine","version":"2.0.0","status":"running","docs":"https://github.com/Samtes64/BirrSync"}`)
 	})
 
-	// Public Admin / Inspection APIs
-	r.Get("/v1/transactions", adminHandler.ListTransactions)
-	r.Get("/v1/gateways", adminHandler.ListGateways)
-
-	// Payment Verification API (called by client mobile apps and web apps)
-	r.Route("/v1/payments", func(p chi.Router) {
-		p.Post("/verify", payHandler.Verify)
+	// Merchant APIs: need an API key. Call them from your own backend, never from a browser or app,
+	// so the key stays secret.
+	r.Group(func(m chi.Router) {
+		m.Use(middleware.APIKeyAuth(cfg.APIKeys))
+		m.Get("/v1/transactions", adminHandler.ListTransactions)
+		m.Get("/v1/gateways", adminHandler.ListGateways)
+		m.Post("/v1/payments/verify", payHandler.Verify)
 	})
 
 	// Gateway Ingestion Endpoints (HMAC-SHA256 Authenticated)
 	r.Route("/v1/gateway", func(g chi.Router) {
-		if db != nil {
-			g.Use(middleware.HMACAuth(&middleware.DBSecretGetter{DB: db}, cfg.AllowedTimeSkewSecs))
-		}
+		g.Use(middleware.HMACAuth(&middleware.DBSecretGetter{DB: db}, cfg.AllowedTimeSkewSecs))
 		g.Post("/ingest", gwHandler.Ingest)
 		g.Post("/heartbeat", gwHandler.Heartbeat)
 	})
