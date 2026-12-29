@@ -235,6 +235,24 @@ curl -X POST https://gateway.yourdomain.com/v1/payments/verify \
   }'
 ```
 
+#### Method 3: CBE transfer by the last 4 digits of the payer's account
+A CBE payer's own SMS has no number they can quote easily, but CBE's SMS to the business shows the account the
+money came from (`from account 1**5923`). Ask the payer for those 4 digits. The amount must match exactly, the
+payment must have reached the phone after `received_after`, and the oldest unclaimed match is claimed first.
+Send `reference` (your order id): a retry then returns the same payment instead of claiming another.
+```bash
+curl -X POST https://gateway.yourdomain.com/v1/payments/verify \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $BIRRSYNC_API_KEY" \
+  -d '{
+    "provider": "CBE",
+    "sender_account_last4": "5923",
+    "expected_amount": 490.00,
+    "received_after": "2026-10-22T09:30:00Z",
+    "reference": "order_99812"
+  }'
+```
+
 #### Successful JSON Response (HTTP 200)
 ```json
 {

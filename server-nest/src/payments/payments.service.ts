@@ -78,11 +78,22 @@ export class PaymentsService {
     const provider = input.provider?.toUpperCase();
     const receivedAfter = input.received_after ? new Date(input.received_after) : undefined;
 
+    const last4 = input.sender_account_last4 ?? '';
+    if (last4) {
+      if (transactionId || phone) throw new ApiException(400, 'invalid_request', 'Send sender_account_last4 on its own, without transaction_id or sender_phone');
+      if (provider !== 'CBE') throw new ApiException(400, 'invalid_request', 'sender_account_last4 works with provider CBE only');
+      if (!receivedAfter) throw new ApiException(400, 'invalid_request', 'received_after is required with sender_account_last4');
+      // A retry with the same reference gets the payment it already claimed, never a second one.
+      if (reference) {
+        const earlier = await this.transactions.findOneBy({ projectId: p.projectId, provider: 'CBE', phoneSuffix: last4, status: 'CLAIMED', claimedByUserId: reference });
+        if (earlier) return this.toVerifyResponse(earlier, reference, true);
+      }
+    }
     if (!transactionId && phone && !this.env.ALLOW_PHONE_MATCH) {
       throw new ApiException(400, 'phone_match_disabled', 'Verifying by phone is turned off on this server; send transaction_id');
     }
-    if (!transactionId && !phone) throw new ApiException(400, 'invalid_request', "Send transaction_id (the number in the customer's Telebirr/CBE message)");
-    if (!transactionId && phone.length < 4) throw new ApiException(400, 'invalid_request', 'sender_phone must have at least 4 digits');
+    if (!transactionId && !phone && !last4) throw new ApiException(400, 'invalid_request', "Send transaction_id (the number in the customer's Telebirr/CBE message)");
+    if (!transactionId && !last4 && phone.length < 4) throw new ApiException(400, 'invalid_request', 'sender_phone must have at least 4 digits');
 
     const claimed = await this.ds.transaction(async (m) => {
       const qb = m
@@ -94,6 +105,12 @@ export class PaymentsService {
       if (provider) qb.andWhere('t.provider = :provider', { provider });
       if (receivedAfter) qb.andWhere('t.createdAt >= :after', { after: receivedAfter });
       if (transactionId) qb.andWhere('t.transactionId = :txn', { txn: transactionId });
+      else if (last4)
+        // Four digits are not unique, so the amount must be exact; the oldest waiting payment goes first.
+        qb.andWhere('t.phoneSuffix = :last4', { last4 })
+          .andWhere('t.amount = :amount', { amount: input.expected_amount })
+          .orderBy('t.createdAt', 'ASC')
+          .limit(1);
       else
         qb.andWhere('t.phoneSuffix = :suffix', { suffix: phone.slice(-4) })
           .andWhere('t.createdAt >= NOW() - make_interval(mins => :mins)', { mins: input.max_age_minutes ?? 30 })
@@ -117,7 +134,14 @@ export class PaymentsService {
       const earlier = await this.transactions.findOneBy({ projectId: p.projectId, transactionId, status: 'CLAIMED', claimedByUserId: reference });
       if (earlier) return this.toVerifyResponse(earlier, reference, true);
     }
-    throw new ApiException(404, 'payment_not_found', "No unclaimed payment with that transaction number and at least that amount has reached this project's phones yet.", { verified: false });
+    throw new ApiException(
+      404,
+      'payment_not_found',
+      last4
+        ? "No unclaimed CBE payment of exactly that amount from an account ending in those digits has reached this project's phones yet."
+        : "No unclaimed payment with that transaction number and at least that amount has reached this project's phones yet.",
+      { verified: false },
+    );
   }
 
   private toVerifyResponse(t: Transaction, reference: string, replayed: boolean): VerifyResponse {

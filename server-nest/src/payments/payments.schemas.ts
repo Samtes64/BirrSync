@@ -23,6 +23,11 @@ export const verifySchema = z.object({
   /** The number in the customer's Telebirr/CBE message (a pasted CBE receipt link works too). */
   transaction_id: z.string().max(200).optional().default(''),
   sender_phone: z.string().max(32).optional().default(''),
+  /**
+   * CBE only, instead of transaction_id: the last 4 digits of the account the customer paid from (CBE's SMS to
+   * the business shows them, e.g. "from account 1**5923"). Matches the exact amount, after received_after.
+   */
+  sender_account_last4: z.string().regex(/^\d{4}$/, 'sender_account_last4 must be exactly 4 digits').optional(),
   expected_amount: z.number({ error: 'expected_amount must be a number' }).positive('expected_amount must be greater than 0'),
   max_age_minutes: z.number().int().positive().max(10_080).optional(),
   /** Only money that came this way. */
