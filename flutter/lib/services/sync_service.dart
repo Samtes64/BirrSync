@@ -66,8 +66,23 @@ class SyncService {
     await prefs.setString(keyGatewaySecret, gatewaySecret.trim());
   }
 
-  /// Synchronizes all pending transactions in local SQLite queue with cloud server
-  static Future<SyncResult> syncPendingQueue() async {
+  static Future<SyncResult>? _inFlight;
+
+  /// Synchronizes all pending transactions in local SQLite queue with cloud server.
+  /// Calls made while a sync is running share it, so a receipt is never sent twice at once.
+  static Future<SyncResult> syncPendingQueue() {
+    final running = _inFlight;
+    if (running != null) return running;
+    final next = _syncPendingQueue().whenComplete(() => _inFlight = null);
+    _inFlight = next;
+    return next;
+  }
+
+  /// True while receipts are waiting to reach the server (a failed send stays waiting).
+  static Future<bool> hasPending() async =>
+      (await QueueDatabase.instance.getPendingTransactions(limit: 1)).isNotEmpty;
+
+  static Future<SyncResult> _syncPendingQueue() async {
     try {
       final config = await getConfig();
       final serverUrl = config['serverUrl']!;
@@ -110,7 +125,7 @@ class SyncService {
               'X-Gateway-Signature': signature,
             },
             body: bodyJson,
-          );
+          ).timeout(const Duration(seconds: 15));
 
           if (response.statusCode == 200) {
             await QueueDatabase.instance.markAsSynced(item.transactionId);

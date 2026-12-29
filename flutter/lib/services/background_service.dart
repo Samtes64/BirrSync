@@ -87,8 +87,11 @@ void onServiceStart(ServiceInstance service) {
 
   // Every few seconds look at the newest SMS, so a receipt reaches the server within seconds even if
   // the SMS broadcast is missed (app in the foreground on another engine, OEM battery rules, ...).
+  // It also retries anything still waiting to reach the server (a send that failed on a network drop),
+  // instead of waiting for the next SMS to come in.
   Timer.periodic(const Duration(seconds: 5), (timer) async {
     await CatchUpWorker.scanRecent();
+    if (await SyncService.hasPending()) await SyncService.syncPendingQueue();
   });
 
   // Periodic 15-minute Catch-Up audit for network drops or skipped SMS
